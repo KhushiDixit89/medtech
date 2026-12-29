@@ -38,3 +38,7 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Vercel
+.vercel/
+frontend/.vercel/
