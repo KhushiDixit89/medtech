@@ -81,3 +81,38 @@ uv run python backend/scripts/verify_phase1.py
   - Approaching batches (31 to 60 days)
   - Healthy long-shelf batches (> 60 days)
 - **Idempotency**: Safe to run repeatedly using `ON CONFLICT DO UPDATE`.
+
+---
+
+## FastAPI Backend Skeleton (`backend/app/`)
+
+```text
+backend/app/
+├── config.py             # Environment settings loader (never logs secrets)
+├── db.py                 # psycopg helper (raises explicitly if DB URL unset)
+├── main.py               # FastAPI app entrypoint & CORS configuration
+├── routes/
+│   └── health.py         # GET /health readiness endpoint
+├── schemas/
+│   ├── medicine.py       # Medicine & Batch Pydantic models
+│   └── billing.py        # Prescription, Bill & StockMovement models
+└── services/
+    ├── fefo.py           # Pure Python FEFO allocation engine
+    └── expiry.py         # Expiry tier classifier & valuation helpers
+```
+
+### Run Backend Unit Tests (No External Deps Required)
+```bash
+uv run python -m unittest discover -s backend/tests -v
+```
+
+### Check Environment Configuration Safely
+```bash
+uv run python backend/scripts/check_env.py
+```
+
+### Start FastAPI Dev Server (after installing `requirements.txt`)
+```bash
+pip install -r backend/requirements.txt
+uvicorn app.main:app --app-dir backend --reload --port 8000
+```
