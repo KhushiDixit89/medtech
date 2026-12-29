@@ -15,65 +15,53 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useAuth } from '@/context/AuthContext';
-import { mockExpiryAlerts, mockMedicines } from '@/data/mockData';
+import { useInventory } from '@/context/InventoryContext';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose?: () => void;
 }
 
-const totalTrackedBatches = mockMedicines.reduce((sum, med) => sum + med.batches.length, 0);
-const criticalBatchCount = mockMedicines.reduce(
-  (sum, med) =>
-    sum +
-    med.batches.filter((batch) => batch.status === 'expired' || batch.status === 'critical').length,
-  0
-);
-const activeAlertCount = mockExpiryAlerts.length;
-
-const navItems = [
+const baseNavItems = [
   {
     name: 'Dashboard',
     path: '/',
     icon: LayoutDashboard,
-    badge: null,
   },
   {
     name: 'Medicine Inventory',
     path: '/inventory',
     icon: Package,
-    badge: null,
   },
   {
     name: 'Expiry Risk Tracking',
     path: '/expiry',
     icon: CalendarClock,
-    badge: activeAlertCount > 0 ? `${activeAlertCount} alerts` : null,
-    badgeVariant: 'warning',
+    showAlertBadge: true,
   },
   {
     name: 'Batch Management',
     path: '/batches',
     icon: Boxes,
-    badge: null,
   },
   {
     name: 'Analytics & Consumption',
     path: '/analytics',
     icon: TrendingUp,
-    badge: null,
   },
   {
     name: 'Settings & Rules',
     path: '/settings',
     icon: Settings,
-    badge: null,
   },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const { user, signOut } = useAuth();
+  const { totalBatches, criticalBatchCount, expiredBatchCount } = useInventory();
   const navigate = useNavigate();
+
+  const urgentCount = criticalBatchCount + expiredBatchCount;
 
   const displayPhone = user?.phone
     ? user.phone.startsWith('+')
@@ -142,8 +130,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             Menu Overview
           </p>
           <nav className="space-y-1">
-            {navItems.map((item) => {
+            {baseNavItems.map((item) => {
               const Icon = item.icon;
+              const badge =
+                item.showAlertBadge && urgentCount > 0 ? `${urgentCount} alerts` : null;
               return (
                 <NavLink
                   key={item.path}
@@ -169,16 +159,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                         />
                         <span>{item.name}</span>
                       </div>
-                      {item.badge && (
-                        <span
-                          className={cn(
-                            'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                            item.badgeVariant === 'warning'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-navy-100 text-navy-700'
-                          )}
-                        >
-                          {item.badge}
+                      {badge && (
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800">
+                          {badge}
                         </span>
                       )}
                     </>
@@ -201,8 +184,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </span>
             </div>
             <p className="mt-2 text-xs text-navy-200 leading-relaxed">
-              Monitoring {totalTrackedBatches} batches in real-time. {criticalBatchCount} critical{' '}
-              {criticalBatchCount === 1 ? 'batch' : 'batches'} flagged for action.
+              Monitoring {totalBatches} batches in real-time. {urgentCount} urgent{' '}
+              {urgentCount === 1 ? 'batch' : 'batches'} flagged for action.
             </p>
             <div className="mt-3 flex items-center justify-between border-t border-navy-700/60 pt-2 text-[11px] text-navy-300">
               <span className="flex items-center gap-1.5">
