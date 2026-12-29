@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Medicine, Batch } from '@/types/medicine';
 import { StockStatusBadge } from './StockStatusBadge';
 import { ExpiryRiskBadge } from '@/components/expiry/ExpiryRiskBadge';
@@ -21,10 +22,27 @@ interface MedicineTableProps {
 }
 
 export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenAddMedicine }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [expandedMedicineId, setExpandedMedicineId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const paramQuery = searchParams.get('q') ?? '';
+    setSearchQuery(paramQuery);
+  }, [searchParams]);
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) {
+      next.set('q', value);
+    } else {
+      next.delete('q');
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const categories = useMemo(() => {
     const set = new Set(medicines.map((m) => m.category));
@@ -32,11 +50,14 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
   }, [medicines]);
 
   const filteredMedicines = useMemo(() => {
+    const normalized = searchQuery.trim().toLowerCase();
     return medicines.filter((med) => {
       const matchesSearch =
-        med.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        med.genericName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        med.sku.toLowerCase().includes(searchQuery.toLowerCase());
+        !normalized ||
+        med.name.toLowerCase().includes(normalized) ||
+        med.genericName.toLowerCase().includes(normalized) ||
+        med.sku.toLowerCase().includes(normalized) ||
+        med.batches.some((b) => b.batchNumber.toLowerCase().includes(normalized));
 
       const matchesCategory =
         selectedCategory === 'all' || med.category === selectedCategory;
@@ -61,9 +82,9 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-navy-400" />
             <input
               type="text"
-              placeholder="Search by brand name, generic salt, SKU..."
+              placeholder="Search by brand name, generic salt, SKU, or batch #..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               className="w-full rounded-lg border border-navy-200 bg-surface-subtle py-1.5 pl-9 pr-3 text-xs text-navy-900 placeholder:text-navy-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -20,6 +20,25 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedicine }) => {
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const [searchValue, setSearchValue] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchValue.trim();
+    navigate(trimmed ? `/inventory?q=${encodeURIComponent(trimmed)}` : '/inventory');
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -39,19 +58,22 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedici
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="relative w-full">
+        <form onSubmit={handleSearchSubmit} className="relative w-full">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-navy-400">
             <Search className="h-4 w-4" />
           </div>
           <input
+            ref={searchInputRef}
             type="text"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
             placeholder="Search medicine, batch #, NDC/SKU, or active salt..."
-            className="w-full rounded-lg border border-navy-200 bg-surface-subtle py-1.5 pl-9 pr-4 text-xs sm:text-sm text-navy-900 placeholder:text-navy-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
+            className="w-full rounded-lg border border-navy-200 bg-surface-subtle py-1.5 pl-9 pr-12 text-xs sm:text-sm text-navy-900 placeholder:text-navy-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
           />
           <kbd className="hidden sm:inline-block pointer-events-none absolute right-2.5 top-2 text-[10px] font-semibold text-navy-400 bg-white px-1.5 py-0.5 border border-navy-200 rounded">
             ⌘K
           </kbd>
-        </div>
+        </form>
       </div>
 
       {/* Right: Operational Status, Quick Actions & Notifications */}
