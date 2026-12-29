@@ -39,3 +39,14 @@ export function calculateStockStatus(currentStock: number, minThreshold: number)
   return 'in_stock';
 }
 
+export function formatRelativeDays(daysRemaining: number): string {
+  if (daysRemaining < 0) return `Expired ${Math.abs(daysRemaining)}d ago`;
+  if (daysRemaining === 0) return 'Expires today';
+  if (daysRemaining === 1) return '1 day left';
+  return `${daysRemaining} days left`;
+}
+
+export function calculateBatchValue(quantity: number, unitCost: number): number {
+  return Math.max(0, quantity) * Math.max(0, unitCost);
+}
+
