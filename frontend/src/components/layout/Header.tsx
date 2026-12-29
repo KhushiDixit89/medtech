@@ -1,0 +1,93 @@
+import React from 'react';
+import {
+  Menu,
+  Search,
+  Bell,
+  Plus,
+  Activity,
+  HelpCircle,
+} from 'lucide-react';
+import { Button } from '@/components/common/Button';
+
+interface HeaderProps {
+  onToggleSidebar: () => void;
+  onOpenAddMedicine: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedicine }) => {
+  return (
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-navy-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md">
+      {/* Left: Mobile Toggle & Search */}
+      <div className="flex items-center gap-3 sm:gap-4 flex-1 max-w-xl">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          className="rounded-lg p-2 text-navy-600 hover:bg-navy-50 hover:text-navy-900 lg:hidden"
+          aria-label="Open sidebar"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <div className="relative w-full">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-navy-400">
+            <Search className="h-4 w-4" />
+          </div>
+          <input
+            type="text"
+            placeholder="Search medicine, batch #, NDC/SKU, or active salt..."
+            className="w-full rounded-lg border border-navy-200 bg-surface-subtle py-1.5 pl-9 pr-4 text-xs sm:text-sm text-navy-900 placeholder:text-navy-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all"
+          />
+          <kbd className="hidden sm:inline-block pointer-events-none absolute right-2.5 top-2 text-[10px] font-semibold text-navy-400 bg-white px-1.5 py-0.5 border border-navy-200 rounded">
+            ⌘K
+          </kbd>
+        </div>
+      </div>
+
+      {/* Right: Operational Status, Quick Actions & Notifications */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* System Health Pill */}
+        <div className="hidden md:flex items-center gap-2 rounded-full border border-navy-200/80 bg-surface-subtle px-3 py-1 text-xs text-navy-600">
+          <Activity className="h-3.5 w-3.5 text-emerald-500" />
+          <span className="font-medium text-navy-700">Inventory Sync</span>
+          <span className="text-[10px] text-navy-400">• Up to date</span>
+        </div>
+
+        {/* Support Help Icon */}
+        <button
+          type="button"
+          className="hidden sm:flex rounded-lg p-2 text-navy-500 hover:bg-navy-50 hover:text-navy-700 transition-colors"
+          title="Clinical Protocols & Help"
+        >
+          <HelpCircle className="h-5 w-5" />
+        </button>
+
+        {/* Notifications Icon with Badge */}
+        <div className="relative">
+          <button
+            type="button"
+            className="relative rounded-lg p-2 text-navy-600 hover:bg-navy-50 hover:text-navy-900 transition-colors"
+            title="Expiry & Stock Alerts"
+          >
+            <Bell className="h-5 w-5" />
+            <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+            </span>
+          </button>
+        </div>
+
+        {/* Add Medicine CTA */}
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={onOpenAddMedicine}
+          leftIcon={<Plus className="h-4 w-4" />}
+          className="hidden sm:inline-flex"
+        >
+          Add Medicine
+        </Button>
+      </div>
+    </header>
+  );
+};
+
