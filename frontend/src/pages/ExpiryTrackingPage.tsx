@@ -21,7 +21,7 @@ interface FlatBatchItem {
 }
 
 export const ExpiryTrackingPage: React.FC = () => {
-  const { medicines, batchActions, recordBatchAction } = useInventory();
+  const { medicines, batchActions, recordBatchAction, clearBatchAction } = useInventory();
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -162,6 +162,7 @@ export const ExpiryTrackingPage: React.FC = () => {
         safeCount={safeCount}
         expiredLoss={expiredLoss}
         criticalValue={criticalValue}
+        activeRisk={selectedRiskFilter}
         onFilterByRisk={(risk) => setSelectedRiskFilter(risk)}
       />
 
@@ -286,10 +287,20 @@ export const ExpiryTrackingPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right space-x-1.5">
                         {batchActions[batch.id] ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 border border-brand-200">
-                            <CheckCircle2 className="h-3 w-3" />
-                            {batchActions[batch.id].label}
-                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 border border-brand-200">
+                              <CheckCircle2 className="h-3 w-3" />
+                              {batchActions[batch.id].label}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => clearBatchAction(batch.id)}
+                              className="text-[11px] font-medium text-navy-500 hover:text-rose-600 transition-colors"
+                              title="Undo recorded action"
+                            >
+                              Undo
+                            </button>
+                          </div>
                         ) : batch.daysUntilExpiry <= 0 ? (
                           <Button
                             variant="danger"
