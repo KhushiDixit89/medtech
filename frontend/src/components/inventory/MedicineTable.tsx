@@ -4,6 +4,8 @@ import { Medicine, Batch } from '@/types/medicine';
 import { StockStatusBadge } from './StockStatusBadge';
 import { ExpiryRiskBadge } from '@/components/expiry/ExpiryRiskBadge';
 import { formatDate } from '@/utils/formatters';
+import { downloadCsv } from '@/utils/exportCsv';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
   Search,
   ChevronDown,
@@ -13,20 +15,40 @@ import {
   Layers,
   MapPin,
   FileSpreadsheet,
+  ArrowUpDown,
+  RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
+
+type SortField = 'name' | 'stock' | 'expiry';
 
 interface MedicineTableProps {
   medicines: Medicine[];
   onOpenAddMedicine: () => void;
+  selectedCategory?: string;
+  onCategoryChange?: (category: string) => void;
 }
 
-export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenAddMedicine }) => {
+export const MedicineTable: React.FC<MedicineTableProps> = ({
+  medicines,
+  onOpenAddMedicine,
+  selectedCategory: controlledCategory,
+  onCategoryChange,
+}) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const debouncedQuery = useDebounce(searchQuery, 150);
+  const [internalCategory, setInternalCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [sortField, setSortField] = useState<SortField>('name');
+  const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [expandedMedicineId, setExpandedMedicineId] = useState<string | null>(null);
+
+  const selectedCategory = controlledCategory ?? internalCategory;
+  const setSelectedCategory = (category: string) => {
+    setInternalCategory(category);
+    onCategoryChange?.(category);
+  };
 
   useEffect(() => {
     const paramQuery = searchParams.get('q') ?? '';
@@ -44,14 +66,34 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
     setSearchParams(next, { replace: true });
   };
 
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortField(field);
+      setSortAsc(true);
+    }
+  };
+
+  const handleResetFilters = () => {
+    handleSearchChange('');
+    setSelectedCategory('all');
+    setSelectedStatus('all');
+    setSortField('name');
+    setSortAsc(true);
+  };
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || selectedCategory !== 'all' || selectedStatus !== 'all';
+
   const categories = useMemo(() => {
     const set = new Set(medicines.map((m) => m.category));
     return ['all', ...Array.from(set)];
   }, [medicines]);
 
   const filteredMedicines = useMemo(() => {
-    const normalized = searchQuery.trim().toLowerCase();
-    return medicines.filter((med) => {
+    const normalized = debouncedQuery.trim().toLowerCase();
+    const filtered = medicines.filter((med) => {
       const matchesSearch =
         !normalized ||
         med.name.toLowerCase().includes(normalized) ||
@@ -67,7 +109,64 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
 
       return matchesSearch && matchesCategory && matchesStatus;
     });
-  }, [medicines, searchQuery, selectedCategory, selectedStatus]);
+
+    const getNearestExpiryDays = (med: Medicine): number => {
+      if (med.batches.length === 0) return Number.POSITIVE_INFINITY;
+      return Math.min(...med.batches.map((b) => b.daysUntilExpiry));
+    };
+
+    return [...filtered].sort((a, b) => {
+      let comparison = 0;
+      if (sortField === 'name') {
+        comparison = a.name.localeCompare(b.name);
+      } else if (sortField === 'stock') {
+        comparison = a.currentStock - b.currentStock;
+      } else if (sortField === 'expiry') {
+        comparison = getNearestExpiryDays(a) - getNearestExpiryDays(b);
+      }
+      return sortAsc ? comparison : -comparison;
+    });
+  }, [medicines, debouncedQuery, selectedCategory, selectedStatus, sortField, sortAsc]);
+
+  const handleExportCsv = () => {
+    const headers = [
+      'SKU',
+      'Medicine Name',
+      'Generic Name',
+      'Category',
+      'Dosage Form',
+      'Strength',
+      'Current Stock',
+      'Unit',
+      'Min Threshold',
+      'Stock Status',
+      'Shelf Location',
+      'Active Batches',
+      'Nearest Expiry',
+    ];
+    const rows = filteredMedicines.map((med) => {
+      const earliest = [...med.batches].sort(
+        (a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime()
+      )[0];
+      return [
+        med.sku,
+        med.name,
+        med.genericName,
+        med.category,
+        med.dosageForm,
+        med.strength,
+        med.currentStock,
+        med.unit,
+        med.minimumThreshold,
+        med.stockStatus,
+        med.locationShelf,
+        med.batches.length,
+        earliest ? earliest.expiryDate : 'N/A',
+      ];
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(`medtech-omne-inventory-${stamp}.csv`, headers, rows);
+  };
 
   const toggleExpand = (id: string) => {
     setExpandedMedicineId((prev) => (prev === id ? null : id));
@@ -120,13 +219,23 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
 
         {/* Action CTAs */}
         <div className="flex items-center gap-2 self-end sm:self-auto">
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={handleResetFilters}
+            >
+              Reset
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
             leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
-            onClick={() => alert('Exporting medicine inventory catalog CSV...')}
+            onClick={handleExportCsv}
           >
-            Export
+            Export CSV
           </Button>
           <Button
             variant="primary"
@@ -146,13 +255,40 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({ medicines, onOpenA
             <thead className="border-b border-navy-100 bg-navy-50/60 font-semibold text-navy-700">
               <tr>
                 <th className="py-3.5 pl-4 pr-2 w-10"></th>
-                <th className="py-3.5 px-3">Medicine & Generic Formulation</th>
+                <th className="py-3.5 px-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('name')}
+                    className="inline-flex items-center gap-1 hover:text-brand-700 transition-colors"
+                  >
+                    Medicine &amp; Generic Formulation
+                    <ArrowUpDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </th>
                 <th className="py-3.5 px-3">Category</th>
-                <th className="py-3.5 px-3">Form & Dosage</th>
-                <th className="py-3.5 px-3">Stock Units</th>
+                <th className="py-3.5 px-3">Form &amp; Dosage</th>
+                <th className="py-3.5 px-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('stock')}
+                    className="inline-flex items-center gap-1 hover:text-brand-700 transition-colors"
+                  >
+                    Stock Units
+                    <ArrowUpDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </th>
                 <th className="py-3.5 px-3">Status</th>
                 <th className="py-3.5 px-3">Storage Shelf</th>
-                <th className="py-3.5 px-3 text-right pr-4">Active Batches</th>
+                <th className="py-3.5 px-3 text-right pr-4">
+                  <button
+                    type="button"
+                    onClick={() => handleSort('expiry')}
+                    className="inline-flex items-center gap-1 hover:text-brand-700 transition-colors"
+                  >
+                    Active Batches
+                    <ArrowUpDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-100/80">
