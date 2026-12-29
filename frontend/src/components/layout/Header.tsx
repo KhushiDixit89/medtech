@@ -179,11 +179,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedici
                           </p>
                         </div>
                         <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            batch.daysUntilExpiry <= 0
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${batch.daysUntilExpiry <= 0
                               ? 'bg-rose-100 text-rose-700'
                               : 'bg-amber-100 text-amber-800'
-                          }`}
+                            }`}
                         >
                           {formatRelativeDays(batch.daysUntilExpiry)}
                         </span>

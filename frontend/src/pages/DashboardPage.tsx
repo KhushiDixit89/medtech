@@ -211,13 +211,12 @@ export const DashboardPage: React.FC = () => {
 
                     <div className="text-right">
                       <div
-                        className={`text-xs font-bold ${
-                          batch.daysUntilExpiry <= 0
+                        className={`text-xs font-bold ${batch.daysUntilExpiry <= 0
                             ? 'text-rose-600'
                             : batch.daysUntilExpiry <= 30
-                            ? 'text-amber-700'
-                            : 'text-emerald-600'
-                        }`}
+                              ? 'text-amber-700'
+                              : 'text-emerald-600'
+                          }`}
                       >
                         {batch.daysUntilExpiry <= 0
                           ? 'EXPIRED'
