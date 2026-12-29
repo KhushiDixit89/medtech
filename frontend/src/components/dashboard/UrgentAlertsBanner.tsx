@@ -1,22 +1,49 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ExpiryAlert } from '@/types/medicine';
 import { AlertCircle, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Link } from 'react-router-dom';
 import { formatCurrency } from '@/utils/formatters';
+import { useInventory } from '@/context/InventoryContext';
 
 interface UrgentAlertsBannerProps {
-  alerts: ExpiryAlert[];
-  onDismissAlert?: (id: string) => void;
+  alerts?: ExpiryAlert[];
 }
 
-export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts }) => {
+export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts: providedAlerts }) => {
+  const { medicines, batchActions } = useInventory();
+
+  const alerts = useMemo<ExpiryAlert[]>(() => {
+    if (providedAlerts) return providedAlerts;
+    return medicines
+      .flatMap((med) =>
+        med.batches
+          .filter((batch) => batch.daysUntilExpiry <= 30 && !batchActions[batch.id])
+          .map<ExpiryAlert>((batch) => ({
+            id: batch.id,
+            batchId: batch.id,
+            medicineName: `${med.name} ${med.strength}`,
+            batchNumber: batch.batchNumber,
+            expiryDate: batch.expiryDate,
+            daysRemaining: batch.daysUntilExpiry,
+            unitsAtRisk: batch.quantity,
+            estimatedLoss: batch.quantity * batch.costPrice,
+            urgency: batch.daysUntilExpiry <= 15 ? 'high' : 'medium',
+            recommendedAction:
+              batch.daysUntilExpiry <= 0
+                ? 'Quarantine immediately and remove from dispensing shelf.'
+                : 'Prioritize FEFO dispensing or request supplier credit return.',
+          }))
+      )
+      .sort((a, b) => a.daysRemaining - b.daysRemaining);
+  }, [batchActions, medicines, providedAlerts]);
+
   if (alerts.length === 0) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-emerald-900">
         <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
         <div className="text-xs">
-          <span className="font-semibold text-emerald-800">Zero Critical Expiries Detected</span> — All batches in stock have greater than 30 days of shelf life.
+          <span className="font-semibold text-emerald-800">Zero Unresolved Critical Expiries</span> — All urgent batches have been handled or have &gt;30 days shelf life.
         </div>
       </div>
     );
@@ -29,7 +56,6 @@ export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts }
   return (
     <div className="rounded-xl border border-amber-200/90 bg-gradient-to-r from-amber-50/70 via-white to-amber-50/40 p-4 sm:p-5 shadow-subtle">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Left Side: Summary Flag */}
         <div className="flex items-start gap-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 ring-4 ring-amber-50">
             {criticalCount > 0 ? (
@@ -55,13 +81,13 @@ export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts }
               )}
             </div>
             <p className="mt-1 text-xs text-navy-600 leading-relaxed">
-              Total estimated cost value at risk: <span className="font-semibold text-navy-900">{formatCurrency(totalValueAtRisk)}</span>.
+              Total estimated cost value at risk:{' '}
+              <span className="font-semibold text-navy-900">{formatCurrency(totalValueAtRisk)}</span>.
               FEFO priority queue recommendations generated.
             </p>
           </div>
         </div>
 
-        {/* Right Side: CTA to Expiry Page */}
         <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
           <Link to="/expiry">
             <Button
@@ -76,7 +102,6 @@ export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts }
         </div>
       </div>
 
-      {/* Mini Alert Cards Row */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-amber-200/50 pt-3">
         {alerts.slice(0, 3).map((alert) => (
           <div
@@ -90,8 +115,8 @@ export const UrgentAlertsBanner: React.FC<UrgentAlertsBannerProps> = ({ alerts }
               <span className="text-[11px] text-navy-500">
                 Lot {alert.batchNumber} • {alert.unitsAtRisk} units
               </span>
-              <span className="mt-1 text-[11px] font-medium text-navy-700">
-                {alert.recommendedAction.slice(0, 50)}...
+              <span className="mt-1 text-[11px] font-medium text-navy-700 truncate">
+                {alert.recommendedAction}
               </span>
             </div>
             <span
