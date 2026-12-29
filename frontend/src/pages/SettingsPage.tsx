@@ -2,27 +2,61 @@ import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/common/Card';
 import { Input } from '@/components/common/Input';
 import { Button } from '@/components/common/Button';
-import { Building2, Bell, Database, Save, CheckCircle2 } from 'lucide-react';
+import { Building2, Bell, Database, Save, CheckCircle2, RotateCcw } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+
+const SETTINGS_STORAGE_KEY = 'medtech_omne_clinic_settings';
+
+const defaultSettings = {
+  clinicName: 'Apex City Clinic & Dispensary',
+  licenseNumber: 'PHA-CA-99214-B',
+  contactEmail: 'pharmacy@apexcityclinic.org',
+  criticalExpiryDays: '30',
+  earlyWarningDays: '90',
+  enforceFefo: true,
+  enableDailyDigest: true,
+  minSafetyStockDefault: '40',
+  coldChainMinTemp: '2.0',
+  coldChainMaxTemp: '8.0',
+};
+
+type ClinicSettings = typeof defaultSettings;
+
+function loadSavedSettings(): ClinicSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return defaultSettings;
+    const parsed = JSON.parse(raw) as Partial<ClinicSettings>;
+    return { ...defaultSettings, ...parsed };
+  } catch {
+    return defaultSettings;
+  }
+}
 
 export const SettingsPage: React.FC = () => {
+  const { isConfigured } = useAuth();
   const [saved, setSaved] = useState(false);
-  const [settings, setSettings] = useState({
-    clinicName: 'Apex City Clinic & Dispensary',
-    licenseNumber: 'PHA-CA-99214-B',
-    contactEmail: 'pharmacy@apexcityclinic.org',
-    criticalExpiryDays: '30',
-    earlyWarningDays: '90',
-    enforceFefo: true,
-    enableDailyDigest: true,
-    minSafetyStockDefault: '40',
-    coldChainMinTemp: '2.0',
-    coldChainMaxTemp: '8.0',
-  });
+  const [settings, setSettings] = useState<ClinicSettings>(loadSavedSettings);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota errors in restricted browser contexts
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const handleResetDefaults = () => {
+    setSettings(defaultSettings);
+    try {
+      window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setSaved(false);
   };
 
   return (
@@ -104,7 +138,7 @@ export const SettingsPage: React.FC = () => {
                 onChange={(e) => setSettings({ ...settings, criticalExpiryDays: e.target.value })}
               />
               <Input
-                label="Early Warning Warning Horizon (Days)"
+                label="Early Warning Horizon (Days)"
                 type="number"
                 helperText="Batches entered into FEFO prioritization queue"
                 value={settings.earlyWarningDays}
@@ -160,20 +194,38 @@ export const SettingsPage: React.FC = () => {
                 <CardDescription>Prepared for Python FastAPI & Supabase database integration</CardDescription>
               </div>
             </div>
-            <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold text-brand-800">
-              Frontend Standalone Mode
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                isConfigured
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {isConfigured ? 'Supabase Client Configured' : 'Supabase Env Pending'}
             </span>
           </CardHeader>
           <CardContent className="space-y-2 text-xs text-navy-600">
             <p>
-              The frontend is currently operating with comprehensive, type-safe clinical mock stores.
+              {isConfigured
+                ? 'Supabase Phone OTP authentication is configured via environment variables. Inventory views currently use standalone clinical mock data until the FastAPI backend is connected.'
+                : 'Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to frontend/.env to enable real Phone OTP authentication. Inventory views use standalone mock data until the FastAPI backend is connected.'}
+            </p>
+            <p>
               When ready, the Python FastAPI backend will connect directly to your Supabase PostgreSQL database
               using environment variables (<code className="bg-white px-1.5 py-0.5 rounded border border-brand-200 font-mono text-[11px]">VITE_API_URL</code>).
             </p>
           </CardContent>
         </Card>
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            leftIcon={<RotateCcw className="h-4 w-4" />}
+            onClick={handleResetDefaults}
+          >
+            Reset Defaults
+          </Button>
           <Button type="submit" variant="primary" leftIcon={<Save className="h-4 w-4" />}>
             Save Settings
           </Button>
