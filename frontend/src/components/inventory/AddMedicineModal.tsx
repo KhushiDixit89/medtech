@@ -4,39 +4,43 @@ import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { Button } from '@/components/common/Button';
 import { Pill, Calendar, Building, ShieldAlert } from 'lucide-react';
+import { useInventory } from '@/context/InventoryContext';
+import { Batch, Medicine, MedicineCategory } from '@/types/medicine';
 
 interface AddMedicineModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onClose }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    genericName: '',
-    category: 'Antibiotics',
-    dosageForm: 'Tablet',
-    strength: '',
-    sku: '',
-    unit: 'Strips',
-    minimumThreshold: '50',
-    locationShelf: '',
-    requiresPrescription: true,
-    // Batch details
-    batchNumber: '',
-    expiryDate: '',
-    quantity: '',
-    costPrice: '',
-    sellingPrice: '',
-    supplier: '',
-    storageCondition: 'Room Temperature (15-25°C)',
-  });
+const initialFormState = {
+  name: '',
+  genericName: '',
+  category: 'Antibiotics' as MedicineCategory,
+  dosageForm: 'Tablet' as Medicine['dosageForm'],
+  strength: '',
+  sku: '',
+  unit: 'Strips',
+  minimumThreshold: '50',
+  locationShelf: '',
+  requiresPrescription: true,
+  batchNumber: '',
+  expiryDate: '',
+  quantity: '',
+  costPrice: '',
+  sellingPrice: '',
+  supplier: '',
+  storageCondition: 'Room Temperature (15-25°C)' as Batch['storageCondition'],
+};
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onClose }) => {
+  const { addMedicine } = useInventory();
+  const [formData, setFormData] = useState(initialFormState);
+  const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
+    if (formError) setFormError(null);
     if (type === 'checkbox') {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
@@ -47,16 +51,46 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onCl
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    const quantity = Number(formData.quantity);
+    const costPrice = Number(formData.costPrice);
+    const sellingPrice = Number(formData.sellingPrice);
+    const minimumThreshold = Number(formData.minimumThreshold || 0);
 
+    if (quantity < 0 || Number.isNaN(quantity)) {
+      setFormError('Stock quantity must be zero or a positive number.');
+      return;
+    }
+    if (costPrice < 0 || sellingPrice < 0 || Number.isNaN(costPrice) || Number.isNaN(sellingPrice)) {
+      setFormError('Cost and selling prices must be valid non-negative numbers.');
+      return;
+    }
+
+    addMedicine({
+      name: formData.name,
+      genericName: formData.genericName,
+      category: formData.category,
+      dosageForm: formData.dosageForm,
+      strength: formData.strength,
+      sku: formData.sku,
+      unit: formData.unit,
+      minimumThreshold,
+      locationShelf: formData.locationShelf,
+      requiresPrescription: formData.requiresPrescription,
+      batchNumber: formData.batchNumber,
+      expiryDate: formData.expiryDate,
+      quantity,
+      costPrice,
+      sellingPrice,
+      supplier: formData.supplier,
+      storageCondition: formData.storageCondition,
+    });
+
+    setSuccessMessage(true);
+    setFormData(initialFormState);
     setTimeout(() => {
-      setIsSubmitting(false);
-      setSuccessMessage(true);
-      setTimeout(() => {
-        setSuccessMessage(false);
-        onClose();
-      }, 1200);
-    }, 600);
+      setSuccessMessage(false);
+      onClose();
+    }, 900);
   };
 
   return (
@@ -227,6 +261,13 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onCl
                   ]}
                 />
               </div>
+              <Input
+                label="Supplier Name"
+                placeholder="e.g. Novartis Healthcare"
+                name="supplier"
+                value={formData.supplier}
+                onChange={handleChange}
+              />
               <div>
                 <Input
                   label="Low-Stock Alert Threshold"
@@ -239,6 +280,12 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onCl
               </div>
             </div>
           </div>
+
+          {formError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium">
+              {formError}
+            </div>
+          )}
 
           {/* Regulatory note */}
           <div className="flex items-start gap-2.5 rounded-lg bg-brand-50/70 p-3 border border-brand-100 text-xs text-brand-900">
@@ -254,8 +301,8 @@ export const AddMedicineModal: React.FC<AddMedicineModalProps> = ({ isOpen, onCl
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" isLoading={isSubmitting}>
-              Save & Activate Monitoring
+            <Button type="submit" variant="primary">
+              Save &amp; Activate Monitoring
             </Button>
           </div>
         </form>
