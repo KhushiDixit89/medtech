@@ -1,9 +1,10 @@
 import React from 'react';
 import {
-  mockMedicines,
   mockExpiryAlerts,
   mockInventoryStats,
 } from '@/data/mockData';
+import { useInventory } from '@/context/InventoryContext';
+import { downloadCsv } from '@/utils/exportCsv';
 import { MetricCard } from '@/components/dashboard/MetricCard';
 import { UrgentAlertsBanner } from '@/components/dashboard/UrgentAlertsBanner';
 import { ExpiryDistributionChart } from '@/components/dashboard/ExpiryDistributionChart';
@@ -28,6 +29,41 @@ interface ContextType {
 
 export const DashboardPage: React.FC = () => {
   const { openAddMedicine } = useOutletContext<ContextType>();
+  const { medicines, totalBatches, expiredBatchCount, criticalBatchCount, lowStockCount, totalValuation } =
+    useInventory();
+
+  const handleExportAuditReport = () => {
+    const headers = [
+      'Medicine',
+      'Generic Name',
+      'SKU',
+      'Batch Number',
+      'Expiry Date',
+      'Days Until Expiry',
+      'Quantity',
+      'Unit Cost',
+      'Cost Valuation',
+      'Expiry Status',
+      'Supplier',
+    ];
+    const rows = medicines.flatMap((med) =>
+      med.batches.map((b) => [
+        med.name,
+        med.genericName,
+        med.sku,
+        b.batchNumber,
+        b.expiryDate,
+        b.daysUntilExpiry,
+        b.quantity,
+        b.costPrice.toFixed(2),
+        (b.quantity * b.costPrice).toFixed(2),
+        b.status,
+        b.supplier,
+      ])
+    );
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(`medtech-omne-audit-report-${stamp}.csv`, headers, rows);
+  };
 
   return (
     <div className="space-y-6">
@@ -51,7 +87,7 @@ export const DashboardPage: React.FC = () => {
             variant="outline"
             size="md"
             className="border-white/20 bg-white/10 text-white hover:bg-white/20 text-xs shadow-none"
-            onClick={() => alert('Inventory Audit Log downloaded.')}
+            onClick={handleExportAuditReport}
           >
             Audit Report
           </Button>
@@ -71,7 +107,7 @@ export const DashboardPage: React.FC = () => {
         <MetricCard
           title="Total Medicines Cataloged"
           value={mockInventoryStats.totalMedicines}
-          subtitle={`Across ${mockInventoryStats.totalBatches} active batches`}
+          subtitle={`${totalBatches} live tracked lots`}
           icon={<Pill className="h-5 w-5" />}
           iconBgColor="bg-brand-50 text-brand-600"
           trend={{
@@ -83,22 +119,22 @@ export const DashboardPage: React.FC = () => {
 
         <MetricCard
           title="Batches Due in 30 Days"
-          value={mockInventoryStats.expiringIn30Days}
+          value={criticalBatchCount}
           subtitle="Requires FEFO dispensing"
           icon={<CalendarClock className="h-5 w-5" />}
           iconBgColor="bg-amber-50 text-amber-700"
-          highlight={mockInventoryStats.expiringIn30Days > 0}
+          highlight={criticalBatchCount > 0}
           trend={{
-            value: 'Urgent',
-            isPositive: false,
+            value: criticalBatchCount > 0 ? 'Urgent' : 'Clear',
+            isPositive: criticalBatchCount === 0,
             label: 'action required',
           }}
         />
 
         <MetricCard
           title="Total Inventory Valuation"
-          value={formatCurrency(mockInventoryStats.inventoryValuation)}
-          subtitle={`${mockInventoryStats.totalStockUnits} total stock units`}
+          value={formatCurrency(totalValuation)}
+          subtitle={`${medicines.reduce((sum, m) => sum + m.currentStock, 0)} tracked stock units`}
           icon={<DollarSign className="h-5 w-5" />}
           iconBgColor="bg-emerald-50 text-emerald-600"
           trend={{
@@ -110,14 +146,14 @@ export const DashboardPage: React.FC = () => {
 
         <MetricCard
           title="Critical Stock / Out of Stock"
-          value={mockInventoryStats.lowStockItems}
-          subtitle={`${mockInventoryStats.expiredBatches} batches expired`}
+          value={lowStockCount}
+          subtitle={`${expiredBatchCount} batches expired`}
           icon={<AlertOctagon className="h-5 w-5" />}
           iconBgColor="bg-rose-50 text-rose-600"
           trend={{
-            value: '3 POs',
-            isPositive: false,
-            label: 're-order recommended',
+            value: expiredBatchCount > 0 ? `${expiredBatchCount} expired` : 'Healthy',
+            isPositive: expiredBatchCount === 0,
+            label: 'review queue',
           }}
         />
       </div>
@@ -150,7 +186,7 @@ export const DashboardPage: React.FC = () => {
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-navy-100">
-              {mockMedicines
+              {medicines
                 .flatMap((m) =>
                   m.batches.map((b) => ({
                     medicine: m,
