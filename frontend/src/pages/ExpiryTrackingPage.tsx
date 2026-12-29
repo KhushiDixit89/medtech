@@ -1,13 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { mockMedicines } from '@/data/mockData';
 import { ExpiryRiskCard } from '@/components/expiry/ExpiryRiskCard';
 import { ExpiryRiskBadge } from '@/components/expiry/ExpiryRiskBadge';
 import { formatDate, formatCurrency } from '@/utils/formatters';
+import { downloadCsv } from '@/utils/exportCsv';
+import { useInventory, BatchActionType } from '@/context/InventoryContext';
 import {
   CheckCircle2,
   Trash2,
   BadgePercent,
   Truck,
+  FileSpreadsheet,
+  RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Batch, Medicine } from '@/types/medicine';
@@ -18,19 +21,20 @@ interface FlatBatchItem {
 }
 
 export const ExpiryTrackingPage: React.FC = () => {
+  const { medicines, batchActions, recordBatchAction } = useInventory();
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   // Flatten all batches across all medicines
   const allBatches: FlatBatchItem[] = useMemo(() => {
-    return mockMedicines.flatMap((med) =>
+    return medicines.flatMap((med) =>
       med.batches.map((batch) => ({
         medicine: med,
         batch,
       }))
     );
-  }, []);
+  }, [medicines]);
 
   // Filter batches
   const filteredBatches = useMemo(() => {
@@ -75,11 +79,44 @@ export const ExpiryTrackingPage: React.FC = () => {
     .filter((b) => b.batch.daysUntilExpiry > 0 && b.batch.daysUntilExpiry <= 30)
     .reduce((sum, b) => sum + b.batch.quantity * b.batch.costPrice, 0);
 
-  const triggerAction = (actionName: string, batchNumber: string) => {
-    setActionSuccess(`Action performed: ${actionName} applied to Batch #${batchNumber}`);
+  const triggerAction = (
+    batchId: string,
+    action: BatchActionType,
+    actionName: string,
+    batchNumber: string
+  ) => {
+    recordBatchAction(batchId, batchNumber, action, actionName);
+    setActionSuccess(`Action recorded: ${actionName} applied to Batch #${batchNumber}`);
     setTimeout(() => {
       setActionSuccess(null);
     }, 4000);
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Medicine',
+      'Batch Number',
+      'Expiry Date',
+      'Days Until Expiry',
+      'Quantity',
+      'Cost At Risk',
+      'Supplier',
+      'Storage',
+      'Recorded Action',
+    ];
+    const rows = filteredBatches.map(({ medicine, batch }) => [
+      medicine.name,
+      batch.batchNumber,
+      batch.expiryDate,
+      batch.daysUntilExpiry,
+      batch.quantity,
+      (batch.quantity * batch.costPrice).toFixed(2),
+      batch.supplier,
+      batch.storageCondition,
+      batchActions[batch.id]?.label ?? 'None',
+    ]);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(`medtech-omne-expiry-queue-${stamp}.csv`, headers, rows);
   };
 
   return (
@@ -152,8 +189,31 @@ export const ExpiryTrackingPage: React.FC = () => {
           </select>
         </div>
 
-        <div className="text-xs text-navy-500">
-          Showing <span className="font-semibold text-navy-900">{filteredBatches.length}</span> batches
+        <div className="flex items-center gap-3">
+          {(searchQuery || selectedRiskFilter !== 'all') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedRiskFilter('all');
+              }}
+            >
+              Reset
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+            onClick={handleExportCsv}
+          >
+            Export CSV
+          </Button>
+          <div className="text-xs text-navy-500">
+            Showing <span className="font-semibold text-navy-900">{filteredBatches.length}</span> batches
+          </div>
         </div>
       </div>
 
@@ -225,12 +285,24 @@ export const ExpiryTrackingPage: React.FC = () => {
                         <div className="text-[10px] text-navy-400">{batch.storageCondition}</div>
                       </td>
                       <td className="py-3.5 px-4 text-right space-x-1.5">
-                        {batch.daysUntilExpiry <= 0 ? (
+                        {batchActions[batch.id] ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 border border-brand-200">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {batchActions[batch.id].label}
+                          </span>
+                        ) : batch.daysUntilExpiry <= 0 ? (
                           <Button
                             variant="danger"
                             size="sm"
                             leftIcon={<Trash2 className="h-3 w-3" />}
-                            onClick={() => triggerAction('Quarantine & Safe Disposal', batch.batchNumber)}
+                            onClick={() =>
+                              triggerAction(
+                                batch.id,
+                                'quarantined',
+                                'Quarantined',
+                                batch.batchNumber
+                              )
+                            }
                           >
                             Quarantine
                           </Button>
@@ -240,7 +312,14 @@ export const ExpiryTrackingPage: React.FC = () => {
                               variant="secondary"
                               size="sm"
                               leftIcon={<BadgePercent className="h-3 w-3" />}
-                              onClick={() => triggerAction('Clearance Discount (20%)', batch.batchNumber)}
+                              onClick={() =>
+                                triggerAction(
+                                  batch.id,
+                                  'discounted',
+                                  '20% Clearance',
+                                  batch.batchNumber
+                                )
+                              }
                             >
                               Discount
                             </Button>
@@ -248,7 +327,14 @@ export const ExpiryTrackingPage: React.FC = () => {
                               variant="outline"
                               size="sm"
                               leftIcon={<Truck className="h-3 w-3" />}
-                              onClick={() => triggerAction('Return to Supplier RMA', batch.batchNumber)}
+                              onClick={() =>
+                                triggerAction(
+                                  batch.id,
+                                  'rma_requested',
+                                  'RMA Requested',
+                                  batch.batchNumber
+                                )
+                              }
                             >
                               Return RMA
                             </Button>
@@ -257,7 +343,14 @@ export const ExpiryTrackingPage: React.FC = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => triggerAction('Mark FEFO Priority', batch.batchNumber)}
+                            onClick={() =>
+                              triggerAction(
+                                batch.id,
+                                'fefo_priority',
+                                'FEFO Priority',
+                                batch.batchNumber
+                              )
+                            }
                           >
                             Prioritize
                           </Button>
