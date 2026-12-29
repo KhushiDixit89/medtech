@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/common/Card';
 import {
   BarChart,
@@ -11,10 +11,27 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { mockCategoryStats, mockMonthlyMovement } from '@/data/mockData';
+import { mockMonthlyMovement } from '@/data/mockData';
+import { useInventory } from '@/context/InventoryContext';
 import { TrendingUp, Award, DollarSign } from 'lucide-react';
 
 export const AnalyticsPage: React.FC = () => {
+  const { medicines } = useInventory();
+
+  const categoryStats = useMemo(() => {
+    const map = new Map<string, { category: string; stock: number; value: number }>();
+    for (const med of medicines) {
+      const existing = map.get(med.category) ?? { category: med.category, stock: 0, value: 0 };
+      for (const batch of med.batches) {
+        existing.stock += batch.quantity;
+        existing.value += batch.quantity * batch.costPrice;
+      }
+      map.set(med.category, existing);
+    }
+    return Array.from(map.values())
+      .map((item) => ({ ...item, value: Math.round(item.value * 100) / 100 }))
+      .sort((a, b) => b.value - a.value);
+  }, [medicines]);
   return (
     <div className="space-y-6">
       <div>
@@ -84,7 +101,7 @@ export const AnalyticsPage: React.FC = () => {
         <CardContent className="p-4">
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={mockCategoryStats} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <BarChart data={categoryStats} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                 <XAxis dataKey="category" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
