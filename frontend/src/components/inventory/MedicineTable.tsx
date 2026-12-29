@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Medicine, Batch } from '@/types/medicine';
 import { StockStatusBadge } from './StockStatusBadge';
 import { ExpiryRiskBadge } from '@/components/expiry/ExpiryRiskBadge';
+import { AddBatchModal } from './AddBatchModal';
 import { formatDate } from '@/utils/formatters';
 import { downloadCsv } from '@/utils/exportCsv';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -43,6 +44,7 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({
   const [sortField, setSortField] = useState<SortField>('name');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [expandedMedicineId, setExpandedMedicineId] = useState<string | null>(null);
+  const [batchTargetMedicine, setBatchTargetMedicine] = useState<Medicine | null>(null);
 
   const selectedCategory = controlledCategory ?? internalCategory;
   const setSelectedCategory = (category: string) => {
@@ -379,15 +381,28 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({
                       </tr>
 
                       {/* Expandable Batches Sub-Table */}
-                      {isExpanded && med.batches.length > 0 && (
+                      {isExpanded && (
                         <tr className="bg-navy-50/50">
                           <td colSpan={8} className="p-0">
                             <div className="border-y border-navy-100/80 px-8 py-3 bg-white/70">
-                              <div className="flex items-center gap-2 mb-2">
-                                <Layers className="h-3.5 w-3.5 text-brand-600" />
-                                <span className="text-xs font-bold uppercase tracking-wider text-navy-700">
-                                  Tracked Batches for {med.name} (FEFO Priority Order)
-                                </span>
+                              <div className="flex items-center justify-between gap-2 mb-2">
+                                <div className="flex items-center gap-2">
+                                  <Layers className="h-3.5 w-3.5 text-brand-600" />
+                                  <span className="text-xs font-bold uppercase tracking-wider text-navy-700">
+                                    Tracked Batches for {med.name} (FEFO Priority Order)
+                                  </span>
+                                </div>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  leftIcon={<Plus className="h-3 w-3" />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setBatchTargetMedicine(med);
+                                  }}
+                                >
+                                  Add Batch
+                                </Button>
                               </div>
                               <div className="rounded-lg border border-navy-200/70 overflow-hidden bg-white">
                                 <table className="w-full text-left text-xs">
@@ -471,6 +486,11 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({
           </span>
         </div>
       </div>
+
+      <AddBatchModal
+        medicine={batchTargetMedicine}
+        onClose={() => setBatchTargetMedicine(null)}
+      />
     </div>
   );
 };
