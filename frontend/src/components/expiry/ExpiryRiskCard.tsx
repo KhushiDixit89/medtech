@@ -10,6 +10,7 @@ interface ExpiryRiskSummaryProps {
   safeCount: number;
   expiredLoss: number;
   criticalValue: number;
+  activeRisk?: string;
   onFilterByRisk?: (risk: string) => void;
 }
 
@@ -20,14 +21,21 @@ export const ExpiryRiskCard: React.FC<ExpiryRiskSummaryProps> = ({
   safeCount,
   expiredLoss,
   criticalValue,
+  activeRisk,
   onFilterByRisk,
 }) => {
+  const toggleRisk = (risk: string) => {
+    onFilterByRisk?.(activeRisk === risk ? 'all' : risk);
+  };
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {/* Expired Status */}
       <Card
-        onClick={() => onFilterByRisk?.('expired')}
-        className="p-4 border-rose-200 bg-rose-50/30 hover:shadow-card-hover transition-all cursor-pointer"
+        onClick={() => toggleRisk('expired')}
+        className={`p-4 border-rose-200 bg-rose-50/30 hover:shadow-card-hover transition-all cursor-pointer ${
+          activeRisk === 'expired' ? 'ring-2 ring-rose-400 border-rose-400' : ''
+        }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-rose-700 uppercase tracking-wider">
@@ -48,8 +56,10 @@ export const ExpiryRiskCard: React.FC<ExpiryRiskSummaryProps> = ({
 
       {/* Critical Expiry (<30 days) */}
       <Card
-        onClick={() => onFilterByRisk?.('critical')}
-        className="p-4 border-amber-200 bg-amber-50/30 hover:shadow-card-hover transition-all cursor-pointer"
+        onClick={() => toggleRisk('critical')}
+        className={`p-4 border-amber-200 bg-amber-50/30 hover:shadow-card-hover transition-all cursor-pointer ${
+          activeRisk === 'critical' ? 'ring-2 ring-amber-400 border-amber-400' : ''
+        }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">
@@ -70,8 +80,10 @@ export const ExpiryRiskCard: React.FC<ExpiryRiskSummaryProps> = ({
 
       {/* Moderate Expiry (30-90 days) */}
       <Card
-        onClick={() => onFilterByRisk?.('expiring_soon')}
-        className="p-4 border-blue-200 bg-blue-50/20 hover:shadow-card-hover transition-all cursor-pointer"
+        onClick={() => toggleRisk('expiring_soon')}
+        className={`p-4 border-blue-200 bg-blue-50/20 hover:shadow-card-hover transition-all cursor-pointer ${
+          activeRisk === 'expiring_soon' ? 'ring-2 ring-brand-400 border-brand-400' : ''
+        }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-brand-700 uppercase tracking-wider">
@@ -92,8 +104,10 @@ export const ExpiryRiskCard: React.FC<ExpiryRiskSummaryProps> = ({
 
       {/* Safe (>90 days) */}
       <Card
-        onClick={() => onFilterByRisk?.('safe')}
-        className="p-4 border-emerald-200 bg-emerald-50/20 hover:shadow-card-hover transition-all cursor-pointer"
+        onClick={() => toggleRisk('safe')}
+        className={`p-4 border-emerald-200 bg-emerald-50/20 hover:shadow-card-hover transition-all cursor-pointer ${
+          activeRisk === 'safe' ? 'ring-2 ring-emerald-400 border-emerald-400' : ''
+        }`}
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">
