@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -11,8 +11,10 @@ import {
   Building2,
   ChevronRight,
   Sparkles,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { useAuth } from '@/context/AuthContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -60,6 +62,21 @@ const navItems = [
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const displayPhone = user?.phone
+    ? user.phone.startsWith('+')
+      ? user.phone
+      : `+${user.phone}`
+    : 'Verified Staff';
+
+  const handleLogout = async () => {
+    await signOut();
+    onClose?.();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <>
       {/* Mobile / Tablet Overlay */}
@@ -186,16 +203,29 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        {/* Footer Profile Preview */}
+        {/* Footer Profile & Logout */}
         <div className="border-t border-navy-100 p-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-full bg-brand-100 flex items-center justify-center text-brand-700 font-semibold text-xs border border-brand-200">
-              DR
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="h-9 w-9 shrink-0 rounded-full bg-brand-100 flex items-center justify-center text-brand-700 font-semibold text-xs border border-brand-200">
+                OM
+              </div>
+              <div className="flex flex-col overflow-hidden">
+                <span className="truncate text-xs font-semibold text-navy-900">
+                  Pharmacist Session
+                </span>
+                <span className="truncate text-[11px] text-navy-500">{displayPhone}</span>
+              </div>
             </div>
-            <div className="flex flex-col overflow-hidden">
-              <span className="truncate text-xs font-semibold text-navy-900">Dr. Sarah Jenkins</span>
-              <span className="truncate text-[11px] text-navy-500">Chief Pharmacist</span>
-            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="rounded-lg p-2 text-navy-500 hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </aside>

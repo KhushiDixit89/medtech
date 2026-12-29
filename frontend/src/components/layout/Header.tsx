@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Menu,
   Search,
@@ -6,8 +7,10 @@ import {
   Plus,
   Activity,
   HelpCircle,
+  LogOut,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
+import { useAuth } from '@/context/AuthContext';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -15,6 +18,14 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedicine }) => {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-navy-200/80 bg-white/95 px-4 sm:px-6 backdrop-blur-md">
       {/* Left: Mobile Toggle & Search */}
@@ -86,6 +97,17 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenAddMedici
         >
           Add Medicine
         </Button>
+
+        {/* Logout Button */}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-lg p-2 text-navy-500 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+          title="Logout"
+          aria-label="Logout"
+        >
+          <LogOut className="h-5 w-5" />
+        </button>
       </div>
     </header>
   );
