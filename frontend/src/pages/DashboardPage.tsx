@@ -1,8 +1,5 @@
 import React from 'react';
-import {
-  mockExpiryAlerts,
-  mockInventoryStats,
-} from '@/data/mockData';
+import { mockInventoryStats } from '@/data/mockData';
 import { useInventory } from '@/context/InventoryContext';
 import { downloadCsv } from '@/utils/exportCsv';
 import { MetricCard } from '@/components/dashboard/MetricCard';
@@ -158,8 +155,8 @@ export const DashboardPage: React.FC = () => {
         />
       </div>
 
-      {/* Urgent Expiry Action Alert Banner */}
-      <UrgentAlertsBanner alerts={mockExpiryAlerts} />
+      {/* Urgent Expiry Action Alert Banner (live from InventoryContext) */}
+      <UrgentAlertsBanner />
 
       {/* Recharts Data Visualization Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
