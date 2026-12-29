@@ -15,11 +15,21 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useAuth } from '@/context/AuthContext';
+import { mockExpiryAlerts, mockMedicines } from '@/data/mockData';
 
 interface SidebarProps {
   isOpen: boolean;
   onClose?: () => void;
 }
+
+const totalTrackedBatches = mockMedicines.reduce((sum, med) => sum + med.batches.length, 0);
+const criticalBatchCount = mockMedicines.reduce(
+  (sum, med) =>
+    sum +
+    med.batches.filter((batch) => batch.status === 'expired' || batch.status === 'critical').length,
+  0
+);
+const activeAlertCount = mockExpiryAlerts.length;
 
 const navItems = [
   {
@@ -38,7 +48,7 @@ const navItems = [
     name: 'Expiry Risk Tracking',
     path: '/expiry',
     icon: CalendarClock,
-    badge: '14 alerts',
+    badge: activeAlertCount > 0 ? `${activeAlertCount} alerts` : null,
     badgeVariant: 'warning',
   },
   {
@@ -191,7 +201,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               </span>
             </div>
             <p className="mt-2 text-xs text-navy-200 leading-relaxed">
-              Monitoring 312 batches in real-time. 14 critical batches flagged for action.
+              Monitoring {totalTrackedBatches} batches in real-time. {criticalBatchCount} critical{' '}
+              {criticalBatchCount === 1 ? 'batch' : 'batches'} flagged for action.
             </p>
             <div className="mt-3 flex items-center justify-between border-t border-navy-700/60 pt-2 text-[11px] text-navy-300">
               <span className="flex items-center gap-1.5">
