@@ -34,11 +34,30 @@ export interface NewMedicineInput {
   storageCondition: Batch['storageCondition'];
 }
 
+export interface NewBatchInput {
+  batchNumber: string;
+  expiryDate: string;
+  manufactureDate?: string;
+  quantity: number;
+  costPrice: number;
+  sellingPrice: number;
+  supplier: string;
+  storageCondition: Batch['storageCondition'];
+}
+
+export interface FefoAllocationResult {
+  allocated: Array<{ batchId: string; batchNumber: string; quantity: number }>;
+  shortfall: number;
+}
+
 interface InventoryContextType {
   medicines: Medicine[];
   batchActions: Record<string, BatchActionRecord>;
   addMedicine: (input: NewMedicineInput) => Medicine;
+  addBatch: (medicineId: string, input: NewBatchInput) => Batch | null;
+  dispenseFefo: (medicineId: string, requestedQuantity: number) => FefoAllocationResult;
   recordBatchAction: (batchId: string, batchNumber: string, action: BatchActionType, label: string) => void;
+  clearBatchAction: (batchId: string) => void;
   totalBatches: number;
   criticalBatchCount: number;
   expiredBatchCount: number;
@@ -117,6 +136,85 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [medicines.length, setMedicines]
   );
 
+  const addBatch = useCallback(
+    (medicineId: string, input: NewBatchInput): Batch | null => {
+      const nowIso = new Date().toISOString();
+      const daysUntilExpiry = getDaysUntil(input.expiryDate);
+      const quantity = Math.max(0, Math.floor(input.quantity));
+      const newBatch: Batch = {
+        id: `batch-${Date.now()}`,
+        batchNumber: input.batchNumber.trim(),
+        medicineId,
+        quantity,
+        initialQuantity: quantity,
+        expiryDate: input.expiryDate,
+        manufactureDate: input.manufactureDate || nowIso.slice(0, 10),
+        costPrice: Math.max(0, input.costPrice),
+        sellingPrice: Math.max(0, input.sellingPrice),
+        supplier: input.supplier.trim() || 'Direct Clinic Intake',
+        storageCondition: input.storageCondition,
+        status: calculateExpiryStatus(daysUntilExpiry),
+        daysUntilExpiry,
+      };
+
+      let found = false;
+      setMedicines((prev) =>
+        prev.map((med) => {
+          if (med.id !== medicineId) return med;
+          found = true;
+          const nextBatches = [...med.batches, newBatch].sort(
+            (a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime()
+          );
+          const currentStock = nextBatches.reduce((sum, b) => sum + b.quantity, 0);
+          return {
+            ...med,
+            batches: nextBatches,
+            currentStock,
+            stockStatus: calculateStockStatus(currentStock, med.minimumThreshold),
+            updatedAt: nowIso,
+          };
+        })
+      );
+
+      return found ? newBatch : null;
+    },
+    [setMedicines]
+  );
+
+  const dispenseFefo = useCallback(
+    (medicineId: string, requestedQuantity: number): FefoAllocationResult => {
+      const allocated: Array<{ batchId: string; batchNumber: string; quantity: number }> = [];
+      let remaining = Math.max(0, Math.floor(requestedQuantity));
+
+      setMedicines((prev) =>
+        prev.map((med) => {
+          if (med.id !== medicineId || remaining <= 0) return med;
+          const sorted = [...med.batches].sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry);
+          const updatedBatches = sorted.map((batch) => {
+            if (remaining <= 0 || batch.quantity <= 0 || batch.daysUntilExpiry <= 0) {
+              return batch;
+            }
+            const take = Math.min(batch.quantity, remaining);
+            remaining -= take;
+            allocated.push({ batchId: batch.id, batchNumber: batch.batchNumber, quantity: take });
+            return { ...batch, quantity: batch.quantity - take };
+          });
+          const currentStock = updatedBatches.reduce((sum, b) => sum + b.quantity, 0);
+          return {
+            ...med,
+            batches: updatedBatches,
+            currentStock,
+            stockStatus: calculateStockStatus(currentStock, med.minimumThreshold),
+            updatedAt: new Date().toISOString(),
+          };
+        })
+      );
+
+      return { allocated, shortfall: remaining };
+    },
+    [setMedicines]
+  );
+
   const recordBatchAction = useCallback(
     (batchId: string, batchNumber: string, action: BatchActionType, label: string) => {
       setBatchActions((prev) => ({
@@ -129,6 +227,17 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           updatedAt: new Date().toISOString(),
         },
       }));
+    },
+    [setBatchActions]
+  );
+
+  const clearBatchAction = useCallback(
+    (batchId: string) => {
+      setBatchActions((prev) => {
+        const next = { ...prev };
+        delete next[batchId];
+        return next;
+      });
     },
     [setBatchActions]
   );
@@ -176,7 +285,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         medicines,
         batchActions,
         addMedicine,
+        addBatch,
+        dispenseFefo,
         recordBatchAction,
+        clearBatchAction,
         ...metrics,
         resetDemoInventory,
       }}
