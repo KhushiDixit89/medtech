@@ -455,6 +455,21 @@ export const MedicineTable: React.FC<MedicineTableProps> = ({
             </tbody>
           </table>
         </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-navy-100 bg-surface-subtle px-4 py-2.5 text-xs text-navy-600">
+          <span>
+            Showing <span className="font-semibold text-navy-900">{filteredMedicines.length}</span> of{' '}
+            <span className="font-semibold text-navy-900">{medicines.length}</span> formulations
+          </span>
+          <span>
+            Total filtered stock:{' '}
+            <span className="font-semibold text-navy-900">
+              {filteredMedicines
+                .reduce((sum, med) => sum + med.currentStock, 0)
+                .toLocaleString()}{' '}
+              units
+            </span>
+          </span>
+        </div>
       </div>
     </div>
   );
