@@ -3,13 +3,15 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { mockCategoryStats } from '@/data/mockData';
+import { mockCategoryStats, mockMonthlyMovement } from '@/data/mockData';
 import { TrendingUp, Award, DollarSign } from 'lucide-react';
 
 export const AnalyticsPage: React.FC = () => {
@@ -102,6 +104,50 @@ export const AnalyticsPage: React.FC = () => {
                 />
                 <Bar dataKey="value" name="Valuation ($)" fill="#0284c7" radius={[6, 6, 0, 0]} />
               </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+      {/* Monthly Expired Waste Trend Chart */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Monthly Expired Waste Trend (Units)</CardTitle>
+            <CardDescription>Reduction in expired batch disposal over the past 6 months</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4">
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={mockMonthlyMovement} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <div className="rounded-lg border border-navy-100 bg-white p-3 shadow-dropdown text-xs space-y-1">
+                          <div className="font-bold text-navy-900">{label}</div>
+                          <div className="text-rose-600 font-semibold">
+                            Expired Waste: {payload[0].value} units
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="expiredWaste"
+                  name="Expired Waste"
+                  stroke="#ef4444"
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: '#ef4444', strokeWidth: 2, stroke: '#ffffff' }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </CardContent>
